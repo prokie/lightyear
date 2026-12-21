@@ -1,4 +1,4 @@
-use alloc::{borrow::ToOwned, boxed::Box, string::String, vec};
+use alloc::{boxed::Box, string::String, vec};
 use core::mem::size_of;
 #[cfg(not(feature = "std"))]
 use no_std_io2::{
@@ -146,8 +146,7 @@ impl Bytes for RequestPacket {
         let expire_timestamp = reader.read_u64()?;
         let mut nonce = [0; size_of::<XNonce>()];
         reader.read_exact(&mut nonce)?;
-        #[allow(deprecated)]
-        let token_nonce = XNonce::from_slice(&nonce).to_owned();
+        let token_nonce = XNonce::from(nonce);
         let mut token_data = [0; ConnectTokenPrivate::SIZE];
         reader.read_exact(&mut token_data)?;
         Ok(Self {
@@ -634,7 +633,7 @@ mod tests {
     use super::*;
 
     use alloc::vec::Vec;
-    use chacha20poly1305::{AeadCore, XChaCha20Poly1305, aead::OsRng};
+    use chacha20poly1305::aead::Generate;
     use lightyear_link::recv_payload_from_bytes;
     use lightyear_serde::writer::Writer;
     use std::dbg;
@@ -672,7 +671,7 @@ mod tests {
         let packet_key = generate_key();
         let protocol_id = 0x1234_5678_9abc_def0;
         let expire_timestamp = u64::MAX;
-        let nonce = XChaCha20Poly1305::generate_nonce(&mut OsRng);
+        let nonce = XNonce::generate();
         let sequence = 0u64;
         let mut replay_protection = ReplayProtection::new();
         let token_data = ConnectTokenPrivate {
