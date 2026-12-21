@@ -4,6 +4,7 @@ This module contains some helper functions to compute the difference between two
 use crate::tick::Tick;
 use core::cmp::Ordering;
 use core::fmt::{Debug, Formatter};
+use core::num::TryFromIntError;
 use core::ops::{Add, AddAssign, Mul, Neg, Sub, SubAssign};
 
 use bevy_reflect::Reflect;
@@ -492,23 +493,23 @@ impl ToBytes for PositiveTickDelta {
 /// This is mostly useful because it can represent a positive or a negative duration.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub struct TimeDelta {
-    duration: chrono::TimeDelta,
+    /// Signed length in nanoseconds, enough for about 292 years either way.
+    nanos: i64,
 }
 
 impl TimeDelta {
     pub fn is_positive(&self) -> bool {
-        self.duration.num_nanoseconds().unwrap_or(0) >= 0
+        self.nanos >= 0
     }
 
-    /// We convert negative durations to their absolute value
-    pub fn as_duration(&self) -> Result<Duration, chrono::OutOfRangeError> {
-        self.duration.to_std()
+    /// The length of the delta. Fails if it is negative: negate it first to get its length.
+    pub fn as_duration(&self) -> Result<Duration, TryFromIntError> {
+        u64::try_from(self.nanos).map(Duration::from_nanos)
     }
 
-    pub fn from_duration(duration: Duration) -> Result<Self, chrono::OutOfRangeError> {
-        Ok(Self {
-            duration: chrono::TimeDelta::from_std(duration)?,
-        })
+    /// Fails if `duration` is longer than about 292 years.
+    pub fn from_duration(duration: Duration) -> Result<Self, TryFromIntError> {
+        i64::try_from(duration.as_nanos()).map(|nanos| Self { nanos })
     }
 }
 
@@ -516,9 +517,7 @@ impl Neg for TimeDelta {
     type Output = Self;
 
     fn neg(self) -> Self::Output {
-        Self {
-            duration: -self.duration,
-        }
+        Self { nanos: -self.nanos }
     }
 }
 
@@ -611,6 +610,28 @@ mod tests {
 
             assert_relative_eq!(round_trip, original_value, epsilon = 0.01);
         }
+    }
+
+    #[test]
+    fn test_timedelta_sign_and_range() {
+        let duration = Duration::new(3, 250_000_001);
+        let delta = TimeDelta::from_duration(duration).unwrap();
+        assert!(delta.is_positive());
+        assert_eq!(delta.as_duration().unwrap(), duration);
+
+        assert!(!(-delta).is_positive());
+        assert!((-delta).as_duration().is_err());
+        assert_eq!(-(-delta), delta);
+
+        let zero = TimeDelta::from_duration(Duration::ZERO).unwrap();
+        assert!(zero.is_positive());
+        assert_eq!(-zero, zero);
+
+        let longest = Duration::from_nanos(i64::MAX as u64);
+        let delta = TimeDelta::from_duration(longest).unwrap();
+        assert!(!(-delta).is_positive());
+        assert_eq!((-(-delta)).as_duration().unwrap(), longest);
+        assert!(TimeDelta::from_duration(longest + Duration::from_nanos(1)).is_err());
     }
 
     #[test]

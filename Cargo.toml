@@ -118,7 +118,6 @@ lightyear_examples_common = { path = "./examples/common", version = "0.31.0", de
 # utils
 anyhow = { version = "1.0.75", features = [] }
 clap = { version = "4.5.4", features = ["derive"] }
-chrono = "0.4.38"
 cfg-if = "1.0"
 dashmap = "6.1.0"
 fixed = { version = "1.29", features = ["serde"] }
