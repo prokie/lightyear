@@ -50,7 +50,10 @@ pub mod prelude {
             AabbEnvelopeHolder, LagCompensationConfig, LagCompensationHistory,
             LagCompensationPlugin, LagCompensationSystems,
         },
-        query::{LagCompensationRayHit, LagCompensationSample, LagCompensationSpatialQuery},
+        query::{
+            LagCompensationRayHit, LagCompensationSample, LagCompensationShapeHit,
+            LagCompensationSpatialQuery,
+        },
     };
     #[cfg(any(feature = "2d", feature = "3d"))]
     pub use crate::plugin::LightyearAvianPlugin;
